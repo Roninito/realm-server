@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realm Admin Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <script src="https://unpkg.com/htmx.org/dist/ext/ws.js"></script>
+  <style>
+    body { background: #111827; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+  <div class="min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center py-4">
+          <h1 class="text-2xl font-bold text-white">Realm Admin Dashboard</h1>
+          <div class="flex items-center gap-4">
+            <span id="user-info" class="text-gray-300"></span>
+            <button 
+              hx-post="/api/auth/logout"
+              hx-headers='{"Authorization": "Bearer " + localStorage.getItem("token")}'
+              onclick="localStorage.removeItem('token'); window.location.href='/login'"
+              class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <!-- Metrics Cards -->
+      <div 
+        id="metrics-cards"
+        hx-get="/api/admin/metrics"
+        hx-trigger="load, every 5s"
+        hx-swap="innerHTML"
+      >
+        Loading metrics...
+      </div>
+
+      <!-- Tabs -->
+      <div class="border-b border-gray-700 mb-6">
+        <nav class="flex space-x-8">
+          <button 
+            onclick="showTab('connections')"
+            class="tab-button py-4 px-1 border-b-2 border-blue-500 text-blue-400 font-medium"
+            id="tab-connections"
+          >
+            Active Connections
+          </button>
+          <button 
+            onclick="showTab('peers')"
+            class="tab-button py-4 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300"
+            id="tab-peers"
+          >
+            Peer Registry
+          </button>
+          <button 
+            onclick="showTab('activity')"
+            class="tab-button py-4 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300"
+            id="tab-activity"
+          >
+            Activity Log
+          </button>
+          <button 
+            onclick="showTab('users')"
+            class="tab-button py-4 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300"
+            id="tab-users"
+            style="display: none;"
+          >
+            Users
+          </button>
+          <button 
+            onclick="showTab('database')"
+            class="tab-button py-4 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300"
+            id="tab-database"
+            style="display: none;"
+          >
+            Database
+          </button>
+        </nav>
+      </div>
+
+      <!-- Tab Content -->
+      <div id="tab-content">
+        <!-- Connections Tab -->
+        <div id="connections-tab" class="tab-panel">
+          <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <h2 class="text-xl font-semibold mb-4">Active Connections</h2>
+            <div 
+              id="connections-table"
+              hx-get="/api/admin/connections"
+              hx-trigger="load, every 3s"
+              hx-swap="innerHTML"
+            >
+              Loading...
+            </div>
+          </div>
+        </div>
+
+        <!-- Peers Tab -->
+        <div id="peers-tab" class="tab-panel hidden">
+          <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-xl font-semibold">Peer Registry</h2>
+              <button 
+                hx-post="/api/admin/cleanup"
+                hx-confirm="Clean up offline peers older than 5 minutes?"
+                hx-target="#peers-table"
+                hx-swap="outerHTML"
+                class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-sm"
+              >
+                Cleanup Offline
+              </button>
+            </div>
+            <div 
+              id="peers-table"
+              hx-get="/api/admin/peers"
+              hx-trigger="load, every 5s"
+              hx-swap="innerHTML"
+            >
+              Loading...
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Tab -->
+        <div id="activity-tab" class="tab-panel hidden">
+          <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <h2 class="text-xl font-semibold mb-4">Activity Log</h2>
+            <div 
+              id="activity-log"
+              hx-get="/api/admin/activity"
+              hx-trigger="load, every 2s"
+              hx-swap="innerHTML"
+              class="scrollbar-hide"
+            >
+              Loading...
+            </div>
+          </div>
+        </div>
+
+        <!-- Users Tab (Admin Only) -->
+        <div id="users-tab" class="tab-panel hidden">
+          <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <h2 class="text-xl font-semibold mb-4">User Management</h2>
+            <p class="text-gray-400 text-sm mb-4">Manage user accounts and admin privileges</p>
+            <div 
+              id="users-table"
+              hx-get="/api/admin/users"
+              hx-trigger="load, every 10s"
+              hx-swap="innerHTML"
+            >
+              Loading...
+            </div>
+          </div>
+        </div>
+
+        <!-- Database Tab (Admin Only) -->
+        <div id="database-tab" class="tab-panel hidden">
+          <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <h2 class="text-xl font-semibold mb-4">Database Statistics</h2>
+            <div 
+              id="db-stats"
+              hx-get="/api/admin/db/stats"
+              hx-trigger="load, every 10s"
+              hx-swap="innerHTML"
+            >
+              Loading...
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- WebSocket Connection for Real-time Updates -->
+  <div 
+    hx-ext="ws"
+    ws-connect="/ws/admin"
+    ws-headers='{"Authorization": "Bearer " + localStorage.getItem("token")}'
+  >
+    <div id="ws-metrics" hx-swap-oob="true"></div>
+    <div id="ws-activity" hx-swap-oob="true"></div>
+  </div>
+
+  <script>
+    // Set auth token in localStorage if provided
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('token');
+    if (token) {
+      localStorage.setItem('token', token);
+      window.history.replaceState({}, document.title, '/realm');
+    }
+
+    // Load user info and initialize WebSocket
+    fetch('/api/auth/me', {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.user) {
+        document.getElementById('user-info').textContent = `${data.user.callSign} (${data.user.email})${data.user.isAdmin ? ' [Admin]' : ''}`;
+        
+        // Show admin-only tabs
+        if (data.user.isAdmin) {
+          document.getElementById('tab-users').style.display = '';
+          document.getElementById('tab-database').style.display = '';
+          document.getElementById('users-tab').classList.remove('hidden');
+          document.getElementById('database-tab').classList.remove('hidden');
+          
+          // Initialize WebSocket for admin users
+          const wsToken = localStorage.getItem('token') || new URLSearchParams(window.location.search).get('token');
+          if (wsToken) {
+            // Use wss:// for secure connections if page is https, otherwise ws://
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${location.host}/ws/admin?token=${encodeURIComponent(wsToken)}`;
+            console.log("Connecting to WebSocket:", wsUrl.replace(/token=[^&]+/, 'token=***'));
+            const adminWs = new WebSocket(wsUrl);
+
+            adminWs.onopen = () => {
+              console.log("✅ Admin WebSocket connected");
+            };
+
+            adminWs.onmessage = (event) => {
+              try {
+                const data = JSON.parse(event.data);
+                if (data.type === 'dashboardUpdate') {
+                  // Update specific parts of the dashboard
+                  if (data.metricsHtml) {
+                    const el = document.getElementById('metrics-cards');
+                    if (el) el.outerHTML = data.metricsHtml;
+                  }
+                  if (data.peersHtml) {
+                    const el = document.getElementById('peers-table-container');
+                    if (el) el.outerHTML = data.peersHtml;
+                  }
+                  if (data.usersHtml) {
+                    const el = document.getElementById('users-table-container');
+                    if (el) el.outerHTML = data.usersHtml;
+                  }
+                  if (data.activityHtml) {
+                    const el = document.getElementById('activity-log-container');
+                    if (el) el.outerHTML = data.activityHtml;
+                  }
+                }
+              } catch (e) {
+                console.error("Error parsing WebSocket message:", e);
+              }
+            };
+
+            adminWs.onclose = (event) => {
+              console.log("Admin WebSocket disconnected:", event.code, event.reason);
+              // Don't reconnect automatically - user should refresh page
+            };
+
+            adminWs.onerror = (error) => {
+              console.error("Admin WebSocket error:", error);
+              console.error("WebSocket readyState:", adminWs.readyState);
+            };
+          } else {
+            console.warn("No token available for WebSocket connection");
+          }
+        }
+      } else {
+        window.location.href = '/login';
+      }
+    })
+    .catch(() => window.location.href = '/login');
+
+    // Tab switching
+    function showTab(tabName) {
+      // Hide all tabs
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+      document.querySelectorAll('.tab-button').forEach(btn => {
+        btn.classList.remove('border-blue-500', 'text-blue-400', 'font-medium');
+        btn.classList.add('border-transparent', 'text-gray-400');
+      });
+
+      // Show selected tab
+      document.getElementById(`${tabName}-tab`).classList.remove('hidden');
+      const btn = document.getElementById(`tab-${tabName}`);
+      btn.classList.remove('border-transparent', 'text-gray-400');
+      btn.classList.add('border-blue-500', 'text-blue-400', 'font-medium');
+    }
+
+    // WebSocket message handler
+    document.body.addEventListener('htmx:wsAfterMessage', (event) => {
+      const data = JSON.parse(event.detail.message);
+      if (data.type === 'metrics') {
+        // Update metrics cards
+        document.getElementById('metrics-cards').dispatchEvent(new Event('htmx:trigger'));
+      } else if (data.type === 'activity') {
+        // Update activity log
+        document.getElementById('activity-log').dispatchEvent(new Event('htmx:trigger'));
+      } else if (data.type === 'peer_connected' || data.type === 'peer_disconnected') {
+        // Update connections table
+        document.getElementById('connections-table').dispatchEvent(new Event('htmx:trigger'));
+        document.getElementById('peers-table').dispatchEvent(new Event('htmx:trigger'));
+      }
+    });
+
+    // Add token to all HTMX requests
+    document.body.addEventListener('htmx:configRequest', (event) => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        event.detail.headers['Authorization'] = `Bearer ${token}`;
+      }
+    });
+  </script>
+</body>
+</html>
